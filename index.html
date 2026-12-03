@@ -55,9 +55,9 @@
     const URL_MERCADO = "https://script.google.com/macros/s/AKfycbwpqPAN6cSZAmzbNNhTYata7Dn_7NDwkd2FEyuM4vWgYSLjbt33SwtUvdsvBOePEG1p/exec";
 
     let lector = null;
-    let activo = false;
-    let ultimoCodigo = "";
-    let ultimoEnvio = 0;
+let activo = false;
+let bloqueado = false;
+let fallosSinCodigo = 0;
 
     async function iniciar() {
       if (activo) return;
@@ -68,9 +68,21 @@
         await lector.start(
           { facingMode: "environment" },
           { fps: 10, qrbox: { width: 280, height: 150 } },
-          codigoLeido,
-          () => {}
-        );
+          codigoLeido,if (bloqueado) return;
+
+bloqueado = true;
+fallosSinCodigo = 0;
+sinCodigo
+        );function sinCodigo() {
+  if (!bloqueado) return;
+
+  fallosSinCodigo++;
+
+  if (fallosSinCodigo >= 8) {
+    bloqueado = false;
+    fallosSinCodigo = 0;
+  }
+}
 
         activo = true;
         document.getElementById("estado").textContent =
