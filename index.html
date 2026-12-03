@@ -35,7 +35,12 @@
 <body>
   <h1>El Mercado</h1>
   <h2>Lector de códigos de barras</h2>
-
+<input
+  type="password"
+  id="clave"
+  placeholder="Clave de acceso"
+  style="padding:12px;width:80%;font-size:16px;"
+>
   <div id="reader"></div>
 
   <button onclick="iniciar()">Iniciar cámara</button>
@@ -87,8 +92,17 @@
       document.getElementById("ultimo").textContent = codigo;
       document.getElementById("estado").textContent = "Enviando código...";
 
-      const url = URL_MERCADO +
-        "?action=send&barcode=" + encodeURIComponent(codigo);
+      const clave = document.getElementById("clave").value;
+
+if (!clave) {
+  document.getElementById("estado").textContent =
+    "Ingresá la clave de acceso.";
+  return;
+}
+
+const url = URL_MERCADO +
+  "?action=send&barcode=" + encodeURIComponent(codigo) +
+  "&key=" + encodeURIComponent(clave);
 
       const imagen = new Image();
 
