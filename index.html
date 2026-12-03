@@ -5,15 +5,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>El Mercado - Lector</title>
+
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
   <style>
     body {
       font-family: Arial, sans-serif;
       text-align: center;
       background: #f2f2f2;
       padding: 20px;
+      margin: 0;
     }
+
     h1 { color: #222; }
+
     button {
       padding: 14px 20px;
       margin: 8px;
@@ -23,70 +28,104 @@
       color: white;
       font-size: 16px;
     }
+
     #reader {
       width: 100%;
       max-width: 420px;
       margin: 20px auto;
     }
-    #estado { font-size: 17px; }
-    #ultimo { font-size: 23px; font-weight: bold; }
+
+    #clave {
+      padding: 12px;
+      width: 80%;
+      max-width: 300px;
+      font-size: 16px;
+      margin: 12px;
+    }
+
+    #estado {
+      font-size: 17px;
+      margin-top: 20px;
+    }
+
+    #ultimo {
+      font-size: 23px;
+      font-weight: bold;
+    }
   </style>
 </head>
+
 <body>
+
   <h1>El Mercado</h1>
   <h2>Lector de códigos de barras</h2>
-<input
-  type="password"
-  id="clave"
-  placeholder="Clave de acceso"
-  style="padding:12px;width:80%;font-size:16px;"
->
+
+  <input
+    type="password"
+    id="clave"
+    placeholder="Clave de acceso"
+    autocomplete="off"
+  >
+
   <div id="reader"></div>
 
   <button onclick="iniciar()">Iniciar cámara</button>
   <button onclick="detener()">Detener cámara</button>
 
-  <p id="estado">Presioná Iniciar cámara.</p>
+  <p id="estado">Ingresá tu clave y presioná Iniciar cámara.</p>
+
   <p>Último código leído:</p>
   <p id="ultimo">Ninguno</p>
 
   <script>
-    // Luego colocaremos aquí la dirección de nuestra aplicación.
-    const URL_MERCADO = "https://script.google.com/macros/s/AKfycbwpqPAN6cSZAmzbNNhTYata7Dn_7NDwkd2FEyuM4vWgYSLjbt33SwtUvdsvBOePEG1p/exec";
+    const URL_MERCADO = "PEGÁ_AQUÍ_TU_URL_DE_APPS_SCRIPT";
 
     let lector = null;
-let activo = false;
-let bloqueado = false;
-let fallosSinCodigo = 0;
+    let activo = false;
+
+    // Evita leer repetidamente el mismo producto.
+    let bloqueado = false;
+    let fallosSinCodigo = 0;
 
     async function iniciar() {
       if (activo) return;
+
+      const clave = document.getElementById("clave").value.trim();
+
+      if (!clave) {
+        document.getElementById("estado").textContent =
+          "Primero ingresá la clave de acceso.";
+        return;
+      }
 
       try {
         lector = new Html5Qrcode("reader");
 
         await lector.start(
           { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 280, height: 150 } },
-          codigoLeido,if (bloqueado) return;
-
-bloqueado = true;
-fallosSinCodigo = 0;
-sinCodigo
-        );function sinCodigo() {
-  if (!bloqueado) return;
-
-  fallosSinCodigo++;
-
-  if (fallosSinCodigo >= 8) {
-    bloqueado = false;
-    fallosSinCodigo = 0;
-  }
-}
+          {
+            fps: 10,
+            qrbox: { width: 280, height: 150 },
+            formatsToSupport: [
+              Html5QrcodeSupportedFormats.EAN_13,
+              Html5QrcodeSupportedFormats.EAN_8,
+              Html5QrcodeSupportedFormats.UPC_A,
+              Html5QrcodeSupportedFormats.UPC_E,
+              Html5QrcodeSupportedFormats.CODE_128,
+              Html5QrcodeSupportedFormats.CODE_39
+            ]
+          },
+          codigoLeido,
+          sinCodigo
+        );
 
         activo = true;
+        bloqueado = false;
+        fallosSinCodigo = 0;
+
         document.getElementById("estado").textContent =
-          "Cámara activa. Apuntá al código.";
+          "Cámara activa. Apuntá al código de barras.";
+
       } catch (error) {
         document.getElementById("estado").textContent =
           "No se pudo abrir la cámara: " + error;
@@ -94,53 +133,80 @@ sinCodigo
     }
 
     function codigoLeido(codigo) {
-      const ahora = Date.now();
 
-      if (codigo === ultimoCodigo && ahora - ultimoEnvio < 2500) return;
+      // Si ya leímos un producto, no lo repetimos.
+      if (bloqueado) return;
 
-      ultimoCodigo = codigo;
-      ultimoEnvio = ahora;
+      bloqueado = true;
+      fallosSinCodigo = 0;
 
       document.getElementById("ultimo").textContent = codigo;
-      document.getElementById("estado").textContent = "Enviando código...";
+      document.getElementById("estado").textContent =
+        "Código detectado. Enviando...";
 
-      const clave = document.getElementById("clave").value;
+      const clave = document.getElementById("clave").value.trim();
 
-if (!clave) {
-  document.getElementById("estado").textContent =
-    "Ingresá la clave de acceso.";
-  return;
-}
-
-const url = URL_MERCADO +
-  "?action=send&barcode=" + encodeURIComponent(codigo) +
-  "&key=" + encodeURIComponent(clave);
+      const url = URL_MERCADO +
+        "?action=send" +
+        "&barcode=" + encodeURIComponent(codigo) +
+        "&key=" + encodeURIComponent(clave) +
+        "&t=" + Date.now();
 
       const imagen = new Image();
 
       imagen.onload = () => {
         document.getElementById("estado").textContent =
-          "Solicitud enviada. Revisá la computadora.";
+          "Código enviado. Retirá el producto para leer otro.";
       };
 
       imagen.onerror = () => {
         document.getElementById("estado").textContent =
-          "Solicitud enviada. Revisá si llegó a la computadora.";
+          "Solicitud enviada. Comprobá la computadora.";
       };
 
-      imagen.src = url + "&t=" + Date.now();
+      imagen.src = url;
+    }
+
+    // Se ejecuta cuando la cámara no detecta ningún código.
+    function sinCodigo() {
+
+      if (!bloqueado) return;
+
+      fallosSinCodigo++;
+
+      // Después de varios fotogramas sin detectar el código,
+      // queda preparada para leer otro producto.
+      if (fallosSinCodigo >= 8) {
+        bloqueado = false;
+        fallosSinCodigo = 0;
+
+        document.getElementById("estado").textContent =
+          "Listo para leer el siguiente producto.";
+      }
     }
 
     async function detener() {
+
       if (!lector || !activo) return;
 
-      await lector.stop();
-      lector.clear();
-      activo = false;
+      try {
+        await lector.stop();
+        lector.clear();
 
-      document.getElementById("estado").textContent =
-        "Cámara detenida.";
+        activo = false;
+        bloqueado = false;
+        fallosSinCodigo = 0;
+
+        document.getElementById("estado").textContent =
+          "Cámara detenida.";
+
+      } catch (error) {
+        document.getElementById("estado").textContent =
+          "Error al detener la cámara: " + error;
+      }
     }
   </script>
+
 </body>
 </html>
+
