@@ -1,0 +1,120 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>El Mercado - Lector</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #f2f2f2;
+      padding: 20px;
+    }
+    h1 { color: #222; }
+    button {
+      padding: 14px 20px;
+      margin: 8px;
+      border: 0;
+      border-radius: 8px;
+      background: #1769aa;
+      color: white;
+      font-size: 16px;
+    }
+    #reader {
+      width: 100%;
+      max-width: 420px;
+      margin: 20px auto;
+    }
+    #estado { font-size: 17px; }
+    #ultimo { font-size: 23px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>El Mercado</h1>
+  <h2>Lector de códigos de barras</h2>
+
+  <div id="reader"></div>
+
+  <button onclick="iniciar()">Iniciar cámara</button>
+  <button onclick="detener()">Detener cámara</button>
+
+  <p id="estado">Presioná Iniciar cámara.</p>
+  <p>Último código leído:</p>
+  <p id="ultimo">Ninguno</p>
+
+  <script>
+    // Luego colocaremos aquí la dirección de nuestra aplicación.
+    const URL_MERCADO = "PEGAREMOS_AQUI_LA_URL_DE_APPS_SCRIPT";
+
+    let lector = null;
+    let activo = false;
+    let ultimoCodigo = "";
+    let ultimoEnvio = 0;
+
+    async function iniciar() {
+      if (activo) return;
+
+      try {
+        lector = new Html5Qrcode("reader");
+
+        await lector.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 280, height: 150 } },
+          codigoLeido,
+          () => {}
+        );
+
+        activo = true;
+        document.getElementById("estado").textContent =
+          "Cámara activa. Apuntá al código.";
+      } catch (error) {
+        document.getElementById("estado").textContent =
+          "No se pudo abrir la cámara: " + error;
+      }
+    }
+
+    function codigoLeido(codigo) {
+      const ahora = Date.now();
+
+      if (codigo === ultimoCodigo && ahora - ultimoEnvio < 2500) return;
+
+      ultimoCodigo = codigo;
+      ultimoEnvio = ahora;
+
+      document.getElementById("ultimo").textContent = codigo;
+      document.getElementById("estado").textContent = "Enviando código...";
+
+      const url = URL_MERCADO +
+        "?action=send&barcode=" + encodeURIComponent(codigo);
+
+      const imagen = new Image();
+
+      imagen.onload = () => {
+        document.getElementById("estado").textContent =
+          "Solicitud enviada. Revisá la computadora.";
+      };
+
+      imagen.onerror = () => {
+        document.getElementById("estado").textContent =
+          "Solicitud enviada. Revisá si llegó a la computadora.";
+      };
+
+      imagen.src = url + "&t=" + Date.now();
+    }
+
+    async function detener() {
+      if (!lector || !activo) return;
+
+      await lector.stop();
+      lector.clear();
+      activo = false;
+
+      document.getElementById("estado").textContent =
+        "Cámara detenida.";
+    }
+  </script>
+</body>
+</html>
