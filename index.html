@@ -1,4 +1,5 @@
 
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -43,10 +44,7 @@
       margin: 12px;
     }
 
-    #estado {
-      font-size: 17px;
-      margin-top: 20px;
-    }
+    #estado { font-size: 17px; }
 
     #ultimo {
       font-size: 23px;
@@ -83,9 +81,59 @@
     let lector = null;
     let activo = false;
 
-    // Evita leer repetidamente el mismo producto.
     let bloqueado = false;
     let fallosSinCodigo = 0;
+
+    let contextoAudio = null;
+    let sonidoPreparado = false;
+    let sonidoBuffer = null;
+
+    async function prepararSonido() {
+      try {
+        const AudioContext =
+          window.AudioContext || window.webkitAudioContext;
+
+        if (!AudioContext) {
+          throw new Error("Audio no compatible");
+        }
+
+        if (!contextoAudio) {
+          contextoAudio = new AudioContext();
+        }
+
+        await contextoAudio.resume();
+
+        const respuesta = await fetch("beep.mp3");
+
+        if (!respuesta.ok) {
+          throw new Error("No se encontró beep.mp3");
+        }
+
+        const datos = await respuesta.arrayBuffer();
+
+        sonidoBuffer = await contextoAudio.decodeAudioData(datos);
+        sonidoPreparado = true;
+
+      } catch (error) {
+        sonidoPreparado = false;
+        console.error("Error preparando sonido:", error);
+      }
+    }
+
+    function reproducirBeep() {
+      if (!sonidoPreparado || !sonidoBuffer) return;
+
+      try {
+        const fuente = contextoAudio.createBufferSource();
+
+        fuente.buffer = sonidoBuffer;
+        fuente.connect(contextoAudio.destination);
+        fuente.start(0);
+
+      } catch (error) {
+        console.error("Error reproduciendo sonido:", error);
+      }
+    }
 
     async function iniciar() {
       if (activo) return;
@@ -99,6 +147,11 @@
       }
 
       try {
+        document.getElementById("estado").textContent =
+          "Preparando lector...";
+
+        await prepararSonido();
+
         lector = new Html5Qrcode("reader");
 
         await lector.start(
@@ -124,7 +177,9 @@
         fallosSinCodigo = 0;
 
         document.getElementById("estado").textContent =
-          "Cámara activa. Apuntá al código de barras.";
+          sonidoPreparado
+            ? "Cámara activa. ¡Listo para escanear!"
+            : "Cámara activa. No se pudo cargar el sonido.";
 
       } catch (error) {
         document.getElementById("estado").textContent =
@@ -133,12 +188,13 @@
     }
 
     function codigoLeido(codigo) {
-
-      // Si ya leímos un producto, no lo repetimos.
       if (bloqueado) return;
 
       bloqueado = true;
       fallosSinCodigo = 0;
+
+      // Sonido de lector de supermercado.
+      reproducirBeep();
 
       document.getElementById("ultimo").textContent = codigo;
       document.getElementById("estado").textContent =
@@ -167,15 +223,11 @@
       imagen.src = url;
     }
 
-    // Se ejecuta cuando la cámara no detecta ningún código.
     function sinCodigo() {
-
       if (!bloqueado) return;
 
       fallosSinCodigo++;
 
-      // Después de varios fotogramas sin detectar el código,
-      // queda preparada para leer otro producto.
       if (fallosSinCodigo >= 8) {
         bloqueado = false;
         fallosSinCodigo = 0;
@@ -186,7 +238,6 @@
     }
 
     async function detener() {
-
       if (!lector || !activo) return;
 
       try {
@@ -209,4 +260,3 @@
 
 </body>
 </html>
-
